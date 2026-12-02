@@ -1,88 +1,89 @@
 
 """Sprint 2 - Shopping Cart UI Testing."""
 
+import re
+
 import pytest
 from playwright.sync_api import expect
 
 from pages.home_page import HomePage
 
 
-# -------------------------------------------------------
-# Test 1: Verify cart price calculation
-# -------------------------------------------------------
 @pytest.mark.ui
 @pytest.mark.regression
 def test_cart_line_price_equals_unit_price_times_quantity(page):
-    """Goal: Verify cart price calculation.
-    Precondition: Combination Pliers is available.
-    Expected: Line price equals unit price times quantity.
-    """
+    """Verify product quantity, line price and cart total."""
 
-    # 1. Mo trang chu
     home = HomePage(page).open()
-
-    # 2. Mo chi tiet san pham
     product = home.open_product("Claw Hammer")
 
-    unit_price = product.price()
+    expect(product.name).to_have_text("Claw Hammer")
+    expect(product.unit_price).to_be_visible()
 
-    # Cho o so luong san sang de nhap
+    unit_price = product.price()
+    quantity = 2
+
+    assert unit_price > 0
+
     expect(product.quantity).to_be_enabled(timeout=15000)
 
-    # Them 2 san pham
-    product.add_to_cart(quantity=2)
+    product.add_to_cart(quantity=quantity)
 
-    # 5. Kiem tra badge gio hang
-    expect(product.cart_quantity).to_have_text("2")
+    expect(product.cart_quantity).to_have_text(str(quantity))
 
-    # 6. Mo trang gio hang
     cart = product.go_to_cart()
 
-    # 7. Kiem tra gio hang co 1 dong san pham
     expect(cart.product_titles).to_have_count(1)
+    expect(cart.product_titles.first).to_have_text("Claw Hammer")
 
-    # 8. Lay thanh tien cua san pham
+    expect(cart.quantities.first).to_have_value(str(quantity))
+
+    expect(cart.line_prices).to_have_count(1)
+    expect(cart.line_prices.first).to_be_visible()
+
     line_totals = cart.line_totals()
+    expected_line_total = round(unit_price * quantity, 2)
 
-    # 9. Kiem tra thanh tien = don gia * so luong
-    assert line_totals[0] == pytest.approx(unit_price * 2)
+    assert line_totals[0] == pytest.approx(expected_line_total), (
+        f"Expected line total: {expected_line_total:.2f}, "
+        f"actual: {line_totals[0]:.2f}"
+    )
 
-    # 10. Kiem tra tong tien gio hang
+    expect(cart.total).to_be_visible()
+
     assert cart.total_value() == pytest.approx(
-        sum(line_totals)
+        expected_line_total
     )
 
 
-# -------------------------------------------------------
-# Test 2: Continue Shopping
-# -------------------------------------------------------
 @pytest.mark.ui
 @pytest.mark.regression
 def test_cart_continue_shopping_returns_to_home(page):
-    """Goal: Verify Continue Shopping navigation.
-    Precondition: A product has been added to the cart.
-    Expected: Homepage and product list are displayed.
-    """
+    """Verify Continue Shopping button and homepage navigation."""
 
-    # 1. Mo trang chu
     home = HomePage(page).open()
-
-    # 2. Mo san pham Claw Hammer
     product = home.open_product("Claw Hammer")
 
-    # 3. Them 1 san pham vao gio
     product.add_to_cart()
 
-    # 4. Mo trang gio hang
+    expect(product.cart_quantity).to_have_text("1")
+
     cart = product.go_to_cart()
 
-    # 5. Kiem tra gio hang co san pham
     expect(cart.product_titles).to_have_count(1)
+    expect(cart.product_titles.first).to_have_text("Claw Hammer")
 
-    # 6. Nhan Continue Shopping
+    # Verify Continue Shopping is available
+    expect(cart.continue_shopping).to_be_visible()
+    expect(cart.continue_shopping).to_be_enabled()
+
     cart.continue_shopping.click()
 
-    # 7. Kiem tra danh sach san pham hien thi lai
+    # Verify navigation to homepage
+    expect(page).to_have_url(
+        re.compile(r"^https?://[^/]+/(?:#/)?$")
+    )
+
     home = HomePage(page)
 
     expect(home.product_names.first).to_be_visible()

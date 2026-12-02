@@ -7,27 +7,35 @@ from playwright.sync_api import expect
 from pages.home_page import HomePage
 
 
+
+
 @pytest.mark.ui
 @pytest.mark.regression
 def test_search_unknown_keyword_shows_no_results(page):
     """Goal: Verify searching for an unknown product.
-    Precondition: Toolshop home page is available.
-    Expected: No products found message and zero products.
+    Expected: Zero matching products and an exact empty-results message.
     """
 
-    # 1. Mo trang chu Toolshop
     home = HomePage(page).open()
 
-    # 2. Tim kiem san pham khong ton tai
-    home.search("zzz-no-such-tool")
+    keyword = "zzz-no-such-tool"
+    home.search(keyword)
 
-    # 3. Kiem tra thong bao khong co san pham
-    expect(home.no_results).to_contain_text(
+    # Wait for the expected search result
+    expect(home.search_result_count).to_have_text(
+        f"0 products found for '{keyword}'"
+    )
+
+    # Verify that no product cards remain
+    expect(home.product_names).to_have_count(0)
+
+    # Verify the exact empty-results message
+    expect(home.no_results).to_be_visible()
+    expect(home.no_results).to_have_text(
         "There are no products found."
     )
 
-    # 4. Kiem tra danh sach san pham rong
-    expect(home.product_names).to_have_count(0)
+
 
 
 @pytest.mark.ui
