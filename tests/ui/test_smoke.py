@@ -8,32 +8,55 @@ from pages.login_page import LoginPage
 from pages.contact_page import ContactPage
 
 
+
 @pytest.mark.smoke
 def test_smoke_search_product(page):
-    """Mục tiêu: Kiểm tra chức năng tìm kiếm sản phẩm.
-    Điều kiện: Trang Toolshop hoạt động và có sản phẩm pliers.
-    Mong đợi: Mọi sản phẩm hiển thị đều chứa chữ pliers.
-    """
-    home = HomePage(page).open()
-    home.search("pliers")
+    """Verify search completion and matching product names."""
 
+    home = HomePage(page).open()
+
+    keyword = "pliers"
+    home.search(keyword)
+
+    # Wait for search completion
+    expect(home.search_completed).to_be_visible()
+
+    # Ensure at least one matching product exists
     expect(home.product_names.first).to_be_visible()
+
+    # Every displayed product must match the keyword
     expect(
-        home.product_names.filter(has_not_text="pliers")
+        home.product_names.filter(
+            has_not_text=re.compile(keyword, re.IGNORECASE)
+        )
     ).to_have_count(0)
+
+
 
 
 @pytest.mark.smoke
 def test_smoke_add_to_cart(page):
-    """Mục tiêu: Kiểm tra thêm 3 Claw Hammer vào giỏ hàng.
-    Điều kiện: Sản phẩm Claw Hammer có thể mua.
-    Mong đợi: Badge giỏ hàng hiển thị số 3.
-    """
+    """Verify the success message and cart quantity."""
+
     home = HomePage(page).open()
     product = home.open_product("Claw Hammer")
-    product.add_to_cart(quantity=3)
 
+    expect(product.name).to_have_text("Claw Hammer")
+    expect(product.quantity).to_be_enabled()
+
+    product.quantity.fill("3")
+    expect(product.quantity).to_have_value("3")
+
+    product.add_to_cart_button.click()
+
+    # Verify the exact success notification
+    expect(product.toast).to_have_text(
+        "Product added to shopping cart."
+    )
+
+    # Verify the cart quantity
     expect(product.cart_quantity).to_have_text("3")
+
 
 
 @pytest.mark.smoke
